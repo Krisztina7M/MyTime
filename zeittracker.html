@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zeittracker">
+<meta name="theme-color" content="#0a0b10">
+<meta name="robots" content="noindex, nofollow, noarchive, nocache">
+<meta name="googlebot" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Zeittracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+:root {
+  --bg:#0a0b10; --bg2:#12141c; --bg3:#1a1d28;
+  --border:#252836; --border2:#303347;
+  --text:#e2dfd8; --muted:#6b6f82; --muted2:#4a4e60;
+  --gold:#f0c060; --gold2:#c89a30; --red:#e05555;
+  --green:#52c97a; --blue:#5b9cf6;
+  --safe-top:env(safe-area-inset-top,44px);
+  --safe-bot:env(safe-area-inset-bottom,34px);
+  --r:12px;
+  --font-mono:'IBM Plex Mono',monospace;
+  --font-sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;width:100%;background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:15px;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:430px;margin:0 auto;position:relative;overflow:hidden}
+#header{padding:calc(var(--safe-top) + 10px) 20px 14px;background:var(--bg);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-shrink:0;z-index:10}
+.header-title{font-family:var(--font-mono);font-size:17px;font-weight:700;letter-spacing:.08em;flex:1}
+.header-dot{color:var(--gold)}
+.header-time{font-family:var(--font-mono);font-size:12px;color:var(--muted);letter-spacing:.06em}
+#content{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:16px 16px 0;scroll-behavior:smooth}
+#nav{display:flex;padding:8px 2px calc(var(--safe-bot) + 4px);background:var(--bg);border-top:1px solid var(--border);gap:2px;flex-shrink:0}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border-radius:10px;border:none;cursor:pointer;background:transparent;color:var(--muted);font-family:var(--font-sans);transition:all .15s;font-size:9px;font-weight:500;letter-spacing:.02em}
+.nav-btn .icon{font-size:19px;line-height:1}
+.nav-btn.active{background:var(--bg3);color:var(--gold)}
+.slabel{font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.18em;text-transform:uppercase;margin-bottom:10px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
+.card-sm{padding:10px 14px;margin-bottom:8px}
+#active-block{border-radius:var(--r);padding:18px 18px 14px;margin-bottom:14px;display:none;border:1px solid var(--border2);background:var(--bg2)}
+#active-block.visible{display:block}
+.pulse-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:8px;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.75)}}
+.timer-display{font-family:var(--font-mono);font-size:44px;font-weight:700;letter-spacing:.02em;line-height:1;margin:10px 0 6px;font-variant-numeric:tabular-nums}
+.note-row{display:flex;gap:8px;align-items:center;margin-top:12px}
+.istsoll-bar{margin:8px 0 4px}
+.istsoll-labels{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;margin-bottom:5px}
+.istsoll-track{height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.istsoll-fill{height:100%;border-radius:3px;transition:width .5s ease}
+.istsoll-over{background:var(--red) !important}
+input,select,textarea{background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--font-sans);font-size:15px;border-radius:10px;padding:11px 14px;width:100%;outline:none;appearance:none;-webkit-appearance:none}
+input::placeholder,textarea::placeholder{color:var(--muted2)}
+input:focus,select:focus{border-color:var(--gold2)}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b6f82' fill='none' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 18px;border-radius:10px;border:none;cursor:pointer;font-family:var(--font-mono);font-size:13px;font-weight:700;letter-spacing:.06em;transition:all .15s;white-space:nowrap}
+.btn-gold{background:var(--gold);color:#0a0b10}
+.btn-red{background:var(--red);color:#fff}
+.btn-ghost{background:var(--bg3);color:var(--text);border:1px solid var(--border2)}
+.btn-green{background:var(--green);color:#0a0b10}
+.btn-full{width:100%}
+.btn:active{transform:scale(.96);opacity:.9}
+.btn-danger{background:transparent;color:var(--red);border:1px solid #e0555533}
+.proj-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px;transition:border-color .15s}
+.proj-card.active-proj{border-color:var(--active-color,var(--gold));box-shadow:0 0 20px var(--active-glow,transparent)}
+.proj-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.proj-info{flex:1;min-width:0}
+.proj-name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj-meta{font-size:11px;color:var(--muted);margin-top:2px;font-family:var(--font-mono)}
+.proj-actions{display:flex;gap:6px;flex-shrink:0}
+.icon-btn{width:36px;height:36px;border-radius:8px;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:all .15s}
+.icon-btn:active{transform:scale(.9)}
+.type-badge{font-family:var(--font-mono);font-size:9px;font-weight:700;letter-spacing:.1em;padding:2px 8px;border-radius:20px;text-transform:uppercase;display:inline-block}
+.type-Auftrag{background:#5b9cf622;color:#5b9cf6}
+.type-Plattform{background:#9775fa22;color:#9775fa}
+.type-Fokuszeit{background:#f0c06022;color:#f0c060}
+.type-Privat{background:#52c97a22;color:#52c97a}
+.stats-row{display:flex;gap:8px;margin-bottom:14px}
+.stat-card{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:12px 12px 10px;min-width:0}
+.stat-val{font-family:var(--font-mono);font-size:20px;font-weight:700;line-height:1}
+.stat-lbl{font-size:10px;color:var(--muted);margin-top:4px}
+.progress-bar{height:4px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden}
+.progress-fill{height:100%;border-radius:2px;transition:width .4s ease}
+.log-entry{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:8px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start}
+.log-proj{font-weight:600;font-size:14px}
+.log-meta{font-size:11px;color:var(--muted);font-family:var(--font-mono);margin-top:3px}
+.log-note{font-size:12px;color:var(--muted);margin-top:4px;font-style:italic}
+.log-dur{font-family:var(--font-mono);font-size:15px;font-weight:700;color:var(--gold);text-align:right}
+.log-del{color:var(--muted2);font-size:18px;cursor:pointer;padding:0 2px;line-height:1;display:block;margin-top:2px;text-align:right}
+.month-row{display:flex;gap:8px;margin-bottom:14px;align-items:center}
+.month-row select{flex:1}
+.form-grid{display:flex;flex-direction:column;gap:10px}
+.mh-scroll{max-height:240px;overflow-y:auto;background:var(--bg3);border-radius:10px;padding:6px 8px;border:1px solid var(--border2)}
+.mh-table{width:100%;border-collapse:collapse}
+.mh-table td{padding:3px 4px}
+.color-picker{display:flex;gap:8px;flex-wrap:wrap;padding:8px 0}
+.color-opt{width:30px;height:30px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all .15s;flex-shrink:0}
+.color-opt.sel{border-color:#fff;transform:scale(1.15)}
+#toast{position:fixed;bottom:calc(var(--safe-bot) + 72px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--font-mono);font-size:12px;padding:10px 18px;border-radius:20px;white-space:nowrap;opacity:0;transition:all .25s;pointer-events:none;z-index:100;box-shadow:0 8px 32px #0008}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#modal-overlay{position:fixed;inset:0;background:#0009;z-index:50;display:none;align-items:flex-end}
+#modal-overlay.open{display:flex}
+#modal{background:var(--bg2);border:1px solid var(--border2);border-radius:20px 20px 0 0;width:100%;max-height:92dvh;padding:20px 20px calc(var(--safe-bot) + 16px);overflow-y:auto;animation:slideUp .25s ease}
+@keyframes slideUp{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-handle{width:36px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 16px}
+.modal-title{font-family:var(--font-mono);font-weight:700;font-size:16px;margin-bottom:16px;letter-spacing:.04em}
+#confirm-overlay{position:fixed;inset:0;background:#000a;z-index:60;display:none;align-items:center;justify-content:center;padding:20px}
+#confirm-overlay.open{display:flex}
+#confirm-box{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:24px 20px 20px;width:100%;max-width:340px;text-align:center}
+.confirm-title{font-family:var(--font-mono);font-size:15px;font-weight:700;margin-bottom:8px}
+.confirm-msg{font-size:13px;color:var(--muted);margin-bottom:18px;line-height:1.5}
+.confirm-btns{display:flex;gap:8px}
+.confirm-btns .btn{flex:1}
+#content::-webkit-scrollbar{width:3px}
+#content::-webkit-scrollbar-track{background:transparent}
+#content::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.sep{height:1px;background:var(--border);margin:16px 0}
+.empty{color:var(--muted2);font-size:13px;padding:20px 0;text-align:center;font-style:italic}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div class="header-title">ZEIT<span class="header-dot">·</span>TRACKER</div>
+    <div class="header-time" id="clock">00:00</div>
+  </div>
+  <div id="content"></div>
+  <nav id="nav">
+    <button class="nav-btn active" onclick="showTab('tracker')"  id="nav-tracker"> <span class="icon">⏱</span>Erfassung</button>
+    <button class="nav-btn"        onclick="showTab('projects')" id="nav-projects"><span class="icon">📁</span>Projekte</button>
+    <button class="nav-btn"        onclick="showTab('log')"      id="nav-log">     <span class="icon">📋</span>Log</button>
+    <button class="nav-btn"        onclick="showTab('export')"   id="nav-export">  <span class="icon">↗</span>Export</button>
+    <button class="nav-btn"        onclick="showTab('settings')" id="nav-settings"><span class="icon">⚙</span>Daten</button>
+  </nav>
+</div>
+
+<div id="toast"></div>
+
+<div id="modal-overlay" onclick="closeModal(event)">
+  <div id="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-title"></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="confirm-overlay">
+  <div id="confirm-box">
+    <div class="confirm-title" id="confirm-title">Bestätigen</div>
+    <div class="confirm-msg"   id="confirm-msg"></div>
+    <div class="confirm-btns">
+      <button class="btn btn-ghost" onclick="closeConfirm(false)">Abbrechen</button>
+      <button class="btn btn-red"   id="confirm-ok" onclick="closeConfirm(true)">Löschen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Constants ──────────────────────────────────────────────────
+const COLORS = ["#5b9cf6","#52c97a","#f0c060","#e05555","#c084fc","#fb923c","#38bdf8","#f472b6","#a3e635","#34d399","#e879f9","#fbbf24"];
+const TYPES  = ["Auftrag","Plattform","Fokuszeit","Privat"];
+const MN_SHORT = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+const MN_LONG  = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+
+// ── State ─────────────────────────────────────────────────────
+// Project:     { id, name, type, color, monthlyHours:{ym:h,...} }
+// Entry:       { id, projectId, start, end, note }
+// monthConfig: { ym: { workDays:number, hourRate:number } }
+let state = { projects:[], entries:[], active:null, monthConfig:{} };
+let timerInterval = null, currentTab = 'tracker', confirmCallback = null;
+
+function save(){ localStorage.setItem('zt_v3', JSON.stringify(state)); }
+function load(){
+  try {
+    const d = JSON.parse(localStorage.getItem('zt_v3')||'{}');
+    state.projects = (d.projects||[]).map(p=>{
+      if(typeof p.monthlyHours==='number'||!p.monthlyHours) p.monthlyHours={};
+      return p;
+    });
+    state.entries    = d.entries    || [];
+    state.active     = d.active     || null;
+    state.monthConfig= d.monthConfig|| {};
+  } catch(e){}
+}
+
+// Month config helpers
+function getMC(ym){ return state.monthConfig[ym]||{workDays:0,hourRate:0}; }
+function setMC(ym,key,val){
+  if(!state.monthConfig[ym]) state.monthConfig[ym]={workDays:0,hourRate:0};
+  state.monthConfig[ym][key]=parseFloat(val)||0; save();
+}
+function availH(ym){ const c=getMC(ym); return (c.workDays&&c.hourRate)?c.workDays*c.hourRate:0; }
+function plannedH(ym){ return state.projects.filter(p=>p.type!=='Privat').reduce((s,p)=>s+getSoll(p,ym),0); }
+function overplanH(ym){ const a=availH(ym); return a>0?Math.max(0,plannedH(ym)-a):0; }
+
+// ── Helpers ───────────────────────────────────────────────────
+const pad  = n => String(n).padStart(2,'0');
+function ms2str(ms){
+  if(!ms||ms<0) return '0:00:00';
+  const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sc=s%60;
+  return `${h}:${pad(m)}:${pad(sc)}`;
+}
+function ms2h(ms){ return (ms/3600000).toFixed(2); }
+function fmtDate(ts){ return new Date(ts).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}); }
+function fmtTime(ts){ return new Date(ts).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); }
+function getYM(ts){ const d=new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth()+1)}`; }
+function nowYM(){ return getYM(Date.now()); }
+function fmtML(ym){ const[y,m]=ym.split('-'); return `${MN_LONG[+m-1]} ${y}`; }
+function getMonths(arr){
+  arr=arr||state.entries;
+  const set=new Set(arr.map(e=>getYM(e.start)));
+  if(state.active) set.add(getYM(state.active.start));
+  return [...set].sort().reverse();
+}
+function projById(id){ return state.projects.find(p=>p.id===id); }
+function getSoll(proj,ym){ return proj&&proj.monthlyHours ? (parseFloat(proj.monthlyHours[ym])||0) : 0; }
+function istMs(projId,ym){
+  return state.entries.filter(e=>e.end&&e.projectId===projId&&getYM(e.start)===ym).reduce((s,e)=>s+(e.end-e.start),0);
+}
+function tickClock(){
+  const d=new Date();
+  const el=document.getElementById('clock');
+  if(el) el.textContent=`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// ── Tab routing ───────────────────────────────────────────────
+let trackerView = 'checkin'; // 'checkin' | 'overview'
+
+function showTab(t){
+  currentTab=t;
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('nav-'+t).classList.add('active');
+  render();
+}
+function showTrackerView(v){
+  trackerView=v;
+  render();
+}
+function render(){
+  const c=document.getElementById('content');
+  if(currentTab==='tracker')  c.innerHTML=renderTracker();
+  if(currentTab==='projects') c.innerHTML=renderProjects();
+  if(currentTab==='log')      c.innerHTML=renderLog();
+  if(currentTab==='export')   c.innerHTML=renderExport();
+  if(currentTab==='settings') c.innerHTML=renderSettings();
+  updateTimer();
+}
+
+// Sub-nav pill HTML (reused inside tracker)
+function trackerSubNav(){
+  const a=trackerView==='checkin';
+  return `<div style="display:flex;background:var(--bg3);border-radius:12px;padding:3px;gap:3px;margin-bottom:16px">
+    <button onclick="showTrackerView('checkin')"
+      style="flex:1;padding:9px;border:none;border-radius:9px;cursor:pointer;font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:.05em;transition:all .15s;
+      background:${a?'var(--bg2)':'transparent'};color:${a?'var(--gold)':'var(--muted)'};
+      box-shadow:${a?'0 1px 4px #0004':''}"
+      >⏱ Einchecken</button>
+    <button onclick="showTrackerView('overview')"
+      style="flex:1;padding:9px;border:none;border-radius:9px;cursor:pointer;font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:.05em;transition:all .15s;
+      background:${!a?'var(--bg2)':'transparent'};color:${!a?'var(--gold)':'var(--muted)'};
+      box-shadow:${!a?'0 1px 4px #0004':''}"
+      >📊 Monatsstand</button>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TRACKER
+// ═══════════════════════════════════════════════════════════════
+function renderTracker(){
+  return trackerView==='checkin' ? renderCheckin() : renderOverview();
+}
+
+// ── Sub-view A: Check-in ──────────────────────────────────────
+function renderCheckin(){
+  const ym=nowYM(), todayStr=fmtDate(Date.now());
+  const todayMs=state.entries.filter(e=>e.end&&fmtDate(e.start)===todayStr).reduce((s,e)=>s+(e.end-e.start),0);
+  const ap=state.active?projById(state.active.projectId):null;
+
+  // ─ Active block ─
+  let activeHtml='';
+  if(state.active&&ap){
+    const c=ap.color, sollH=getSoll(ap,ym);
+    const baseMs=istMs(ap.id,ym);
+    const pct=sollH>0?Math.min(110,(baseMs/3600000/sollH)*100):0;
+    const over=sollH>0&&baseMs/3600000>sollH;
+    activeHtml=`
+    <div id="active-block" class="visible" style="border-color:${c}55;box-shadow:0 0 24px ${c}18">
+      <div style="display:flex;align-items:center;gap:4px;margin-bottom:4px">
+        <span class="pulse-dot" style="background:${c}"></span>
+        <span style="font-family:var(--font-mono);font-size:11px;color:${c};font-weight:700;letter-spacing:.12em">LÄUFT</span>
+        <span style="color:var(--muted2);margin:0 6px">·</span>
+        <span style="font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ap.name}</span>
+      </div>
+      <div class="timer-display" id="timer-val" style="color:${c}">0:00:00</div>
+      ${sollH>0?`
+      <div class="istsoll-bar">
+        <div class="istsoll-labels">
+          <span style="color:var(--muted)">Ist <span id="istsoll-ist" style="color:${over?'var(--red)':c}">…</span></span>
+          <span style="color:var(--muted2)">Soll <strong style="color:var(--text)">${sollH}h</strong> · ${fmtML(ym)}</span>
+        </div>
+        <div class="istsoll-track">
+          <div class="istsoll-fill ${over?'istsoll-over':''}" id="istsoll-fill" style="width:${pct.toFixed(1)}%;background:${c}"></div>
+        </div>
+      </div>`:''}
+      <div class="note-row">
+        <input id="note-input" placeholder="Notiz zur Sitzung…" value="${state.active.note||''}" oninput="state.active.note=this.value">
+        <button class="btn btn-red" onclick="checkOut()">⏹ Stop</button>
+      </div>
+    </div>`;
+  }
+
+  // ─ Stats ─
+  const statsHtml=`
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-val" style="color:var(--gold)">${ms2str(todayMs)}</div><div class="stat-lbl">Heute</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:var(--blue)">${state.entries.filter(e=>fmtDate(e.start)===todayStr).length}</div><div class="stat-lbl">Heute Eintr.</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:var(--green)">${state.projects.length}</div><div class="stat-lbl">Projekte</div></div>
+  </div>`;
+
+  // ─ Overplan warning banner ─
+  const overH=overplanH(ym), avH=availH(ym);
+  let overBanner='';
+  if(overH>0){
+    overBanner=`<div style="background:#e0555518;border:1px solid #e0555555;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px">
+      <span style="font-size:18px">⚠</span>
+      <div>
+        <div style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--red);letter-spacing:.08em">ÜBERPLANUNG</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">${overH.toFixed(1)}h über Kapazität (${avH}h verfügbar)</div>
+      </div>
+    </div>`;
+  }
+
+  // ─ Helper: single project checkin card ─
+  const projCard = p => {
+    const isActive=state.active?.projectId===p.id;
+    const sollH=getSoll(p,ym), ms=istMs(p.id,ym);
+    const pct=sollH>0?Math.min(100,(ms/3600000/sollH)*100):0;
+    return `
+    <div class="proj-card ${isActive?'active-proj':''}" style="${isActive?`--active-color:${p.color};--active-glow:${p.color}18`:''}">
+      <div class="proj-dot" style="background:${p.color}"></div>
+      <div class="proj-info">
+        <div class="proj-name">${p.name}</div>
+        <div class="proj-meta">${ms2str(ms)}${sollH>0?` / ${sollH}h`:''}</div>
+        ${sollH>0?`<div class="progress-bar"><div class="progress-fill" style="width:${pct.toFixed(1)}%;background:${p.color}"></div></div>`:''}
+      </div>
+      <div class="proj-actions">
+        ${isActive
+          ?`<button class="btn btn-red" onclick="checkOut()">⏹</button>`
+          :`<button class="btn btn-gold" onclick="checkIn('${p.id}')">▶</button>`}
+      </div>
+    </div>`;
+  };
+
+  // ─ Check-in list: Arbeit + Privat getrennt ─
+  const workTypes = ['Auftrag','Plattform','Fokuszeit'];
+  const workProjs = state.projects.filter(p=>workTypes.includes(p.type));
+  const privProjs = state.projects.filter(p=>p.type==='Privat');
+  let projHtml = '';
+
+  if(!state.projects.length){
+    projHtml=`<div class="empty">Noch keine Projekte – lege sie im Tab „Projekte" an.</div>`;
+  } else {
+    if(workProjs.length){
+      projHtml+=`<div class="slabel">Arbeitsprojekte</div>`;
+      workTypes.forEach(t=>{
+        const ps=workProjs.filter(p=>p.type===t);
+        if(!ps.length) return;
+        projHtml+=`<div class="slabel" style="margin-top:10px;margin-bottom:6px;color:var(--muted2)">${t}</div>`;
+        ps.forEach(p=>{ projHtml+=projCard(p); });
+      });
+    }
+    if(privProjs.length){
+      if(workProjs.length) projHtml+=`<div class="sep"></div>`;
+      projHtml+=`<div class="slabel">Private Projekte</div>`;
+      privProjs.forEach(p=>{ projHtml+=projCard(p); });
+    }
+  }
+  return trackerSubNav()+activeHtml+statsHtml+overBanner+projHtml+'<div style="height:20px"></div>';
+}
+
+// ── Sub-view B: Monthly Overview ──────────────────────────────
+function renderOverview(){
+  const ym=nowYM();
+  const availMonths=[...new Set([ym,...getMonths()])].sort().reverse();
+  if(!window._ovMonth||!availMonths.includes(window._ovMonth)) window._ovMonth=ym;
+  const selYM=window._ovMonth;
+
+  const monthSel=`<div class="month-row" style="margin-bottom:14px">
+    <select onchange="window._ovMonth=this.value;render()">
+      ${availMonths.map(m=>`<option value="${m}" ${m===selYM?'selected':''}>${fmtML(m)}</option>`).join('')}
+    </select>
+  </div>`;
+
+  const withSoll=state.projects.filter(p=>p.type!=='Privat'&&getSoll(p,selYM)>0);
+  const noSoll  =state.projects.filter(p=>p.type!=='Privat'&&getSoll(p,selYM)===0&&istMs(p.id,selYM)>0);
+  const privAct =state.projects.filter(p=>p.type==='Privat'&&istMs(p.id,selYM)>0);
+  let content='';
+
+  if(!state.projects.length){
+    content=`<div class="empty">Noch keine Projekte vorhanden.</div>`;
+  } else if(!withSoll.length&&!noSoll.length){
+    content=`<div class="empty">Keine Einträge oder Sollzeiten für ${fmtML(selYM)}.</div>`;
+  } else {
+    if(withSoll.length){
+      content+=`<div class="slabel">Ist vs. Soll</div>`;
+      withSoll.forEach(p=>{
+        const base=istMs(p.id,selYM);
+        const run=(state.active?.projectId===p.id&&getYM(state.active.start)===selYM)?(Date.now()-state.active.start):0;
+        const tot=base+run, sollH=getSoll(p,selYM);
+        const pct=Math.min(100,(tot/3600000/sollH)*100);
+        const over=tot/3600000>sollH;
+        const diffH=(tot/3600000-sollH).toFixed(1);
+        const diffSign=parseFloat(diffH)>=0?'+':'';
+        content+=`
+        <div class="card" style="padding:14px 16px;margin-bottom:10px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+            <div class="proj-dot" style="background:${p.color}"></div>
+            <span style="font-size:14px;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</span>
+            <span class="type-badge type-${p.type}">${p.type}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+            <div>
+              <div style="font-family:var(--font-mono);font-size:22px;font-weight:700;color:${over?'var(--red)':p.color};line-height:1">${ms2str(tot)}</div>
+              <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:3px">von ${sollH}h Soll</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-family:var(--font-mono);font-size:18px;font-weight:700;color:${over?'var(--red)':'var(--green)'}">${diffSign}${diffH}h</div>
+              <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:3px">${pct.toFixed(0)}% erfüllt</div>
+            </div>
+          </div>
+          <div class="progress-bar" style="height:6px">
+            <div class="progress-fill" style="width:${pct.toFixed(1)}%;background:${over?'var(--red)':p.color}"></div>
+          </div>
+        </div>`;
+      });
+    }
+    if(noSoll.length){
+      content+=`<div class="slabel" style="margin-top:8px">Ohne Soll-Zeit</div>`;
+      noSoll.forEach(p=>{
+        const ms=istMs(p.id,selYM);
+        content+=`
+        <div class="card card-sm" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <div class="proj-dot" style="background:${p.color}"></div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</div>
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:2px">${ms2str(ms)}</div>
+          </div>
+          <span class="type-badge type-${p.type}">${p.type}</span>
+        </div>`;
+      });
+    }
+    if(privAct.length){
+      content+=`<div class="slabel" style="margin-top:8px">Privat</div>`;
+      privAct.forEach(p=>{
+        const ms=istMs(p.id,selYM);
+        content+=`
+        <div class="card card-sm" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <div class="proj-dot" style="background:${p.color}"></div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</div>
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:2px">${ms2str(ms)}</div>
+          </div>
+          <span class="type-badge type-${p.type}">${p.type}</span>
+        </div>`;
+      });
+    }
+    const allMs=[...withSoll,...noSoll,...privAct].reduce((s,p)=>{
+      const base=istMs(p.id,selYM);
+      const run=(state.active?.projectId===p.id&&getYM(state.active?.start||0)===selYM)?(Date.now()-state.active.start):0;
+      return s+base+run;
+    },0);
+    content+=`<div class="sep"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 0 4px">
+      <span style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">Gesamt ${fmtML(selYM)}</span>
+      <span style="font-family:var(--font-mono);font-size:20px;font-weight:700;color:var(--gold)">${ms2str(allMs)}</span>
+    </div>`;
+  }
+  return trackerSubNav()+monthSel+content+'<div style="height:20px"></div>';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PROJECTS
+// ═══════════════════════════════════════════════════════════════
+let projTab = 'work'; // 'work' | 'private'
+
+function projSubNav(){
+  const isW=projTab==='work';
+  return `<div style="display:flex;background:var(--bg3);border-radius:12px;padding:3px;gap:3px;margin-bottom:14px">
+    <button onclick="projTab='work';render()" style="flex:1;padding:9px;border:none;border-radius:9px;cursor:pointer;font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:.05em;transition:all .15s;background:${isW?'var(--bg2)':'transparent'};color:${isW?'var(--gold)':'var(--muted)'};box-shadow:${isW?'0 1px 4px #0004':''}">💼 Arbeit</button>
+    <button onclick="projTab='private';render()" style="flex:1;padding:9px;border:none;border-radius:9px;cursor:pointer;font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:.05em;transition:all .15s;background:${!isW?'var(--bg2)':'transparent'};color:${!isW?'var(--gold)':'var(--muted)'};box-shadow:${!isW?'0 1px 4px #0004':''}">🌿 Privat</button>
+  </div>`;
+}
+
+function renderProjects(){
+  const ym = nowYM();
+  let html = projSubNav();
+  html += `<button class="btn btn-gold btn-full" onclick="openNewProject()" style="margin-bottom:14px">＋ Neues Projekt</button>`;
+
+  if(projTab==='private'){
+    // ── Private projects tab ──
+    const privProjs = state.projects.filter(p=>p.type==='Privat');
+    if(!privProjs.length){
+      html += `<div class="empty">Noch keine privaten Projekte angelegt.</div>`;
+    } else {
+      html += `<div class="slabel">Private Projekte</div>`;
+      privProjs.forEach(p=>{
+        const ms=istMs(p.id,ym);
+        html+=`
+        <div class="proj-card" style="align-items:flex-start">
+          <div style="display:flex;align-items:center;gap:8px;width:100%">
+            <div class="proj-dot" style="background:${p.color};margin-top:3px;flex-shrink:0"></div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="proj-name">${p.name}</span>
+                <span class="type-badge type-${p.type}">${p.type}</span>
+              </div>
+              <div class="proj-meta" style="margin-top:4px">${ms2str(ms)} Ist · kein Soll</div>
+            </div>
+            <div class="proj-actions" style="flex-shrink:0">
+              <button class="icon-btn" style="background:var(--bg3);color:var(--text)" onclick="openEditProject('${p.id}')">✏️</button>
+              <button class="icon-btn" style="background:#e0555522;color:var(--red)" onclick="confirmDeleteProject('${p.id}')">✕</button>
+            </div>
+          </div>
+        </div>`;
+      });
+    }
+    return html+'<div style="height:20px"></div>';
+  }
+
+  // ── Work tab ──
+  // Month config (workdays / rate)
+  const mc = getMC(ym);
+  const avH = availH(ym);
+  const planH = plannedH(ym);
+  const overH = overplanH(ym);
+
+  html += `<div class="slabel">Monatsrahmen ${fmtML(ym)}</div>
+  <div class="card" style="margin-bottom:12px;padding:14px 16px">
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <div style="flex:1">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-family:var(--font-mono);letter-spacing:.08em">ARBEITSTAGE</div>
+        <input type="number" min="0" max="31" step="1" value="${mc.workDays||''}" placeholder="z.B. 21"
+          onchange="setMC('${ym}','workDays',this.value);render()"
+          style="padding:10px;font-size:16px;text-align:center;font-family:var(--font-mono);font-weight:700">
+      </div>
+      <div style="flex:1">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-family:var(--font-mono);letter-spacing:.08em">STD/TAG</div>
+        <input type="number" min="0" max="24" step="0.5" value="${mc.hourRate||''}" placeholder="z.B. 8"
+          onchange="setMC('${ym}','hourRate',this.value);render()"
+          style="padding:10px;font-size:16px;text-align:center;font-family:var(--font-mono);font-weight:700">
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:4px">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-family:var(--font-mono);letter-spacing:.08em">VERFÜGBAR</div>
+        <div style="font-family:var(--font-mono);font-size:18px;font-weight:700;color:${avH?'var(--gold)':'var(--muted2)'}">${avH?avH+'h':'—'}</div>
+      </div>
+    </div>
+    ${avH>0?`
+    <div style="margin-top:4px">
+      <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;margin-bottom:5px">
+        <span style="color:var(--muted)">Geplant: <strong style="color:${overH>0?'var(--red)':'var(--text)'}">${planH.toFixed(1)}h</strong></span>
+        <span style="color:var(--muted2)">Verfügbar: ${avH}h</span>
+      </div>
+      <div class="progress-bar" style="height:6px">
+        <div class="progress-fill" style="width:${Math.min(100,(planH/avH*100)).toFixed(1)}%;background:${overH>0?'var(--red)':'var(--green)'}"></div>
+      </div>
+    </div>`:''}
+  </div>`;
+
+  // Overplanning warning
+  if(overH>0){
+    html += `<div style="background:#e0555518;border:1px solid #e0555555;border-radius:12px;padding:14px 16px;margin-bottom:14px">
+      <div style="font-family:var(--font-mono);font-size:12px;font-weight:700;color:var(--red);letter-spacing:.08em;margin-bottom:8px">⚠ ÜBERPLANUNG ERKANNT</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:10px">
+        Du hast <strong style="color:var(--red)">${overH.toFixed(1)}h</strong> mehr geplant als verfügbar (${avH}h). Bitte reduziere die Soll-Stunden.
+      </div>
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted2);border-top:1px solid #e0555533;padding-top:8px">
+        Plan-Ist-Vergleich ${fmtML(ym)}
+      </div>
+      ${state.projects.filter(p=>p.type!=='Privat'&&getSoll(p,ym)>0).map(p=>{
+        const s=getSoll(p,ym), pct=avH>0?(s/avH*100).toFixed(1):0;
+        return `<div style="display:flex;align-items:center;gap:8px;margin-top:7px">
+          <div style="width:8px;height:8px;border-radius:50%;background:${p.color};flex-shrink:0"></div>
+          <span style="font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</span>
+          <span style="font-family:var(--font-mono);font-size:12px;color:${p.color};font-weight:700">${s}h</span>
+          <span style="font-family:var(--font-mono);font-size:11px;color:var(--muted2)">${pct}%</span>
+        </div>`;
+      }).join('')}
+      <div style="display:flex;align-items:center;gap:8px;margin-top:10px;border-top:1px solid #e0555533;padding-top:8px">
+        <span style="font-size:12px;flex:1;font-weight:600">Gesamt geplant</span>
+        <span style="font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--red)">${planH.toFixed(1)}h / ${avH}h</span>
+      </div>
+    </div>`;
+  }
+
+  // Work project list (non-private)
+  const workTypes = ['Auftrag','Plattform','Fokuszeit'];
+  const hasWork = state.projects.some(p=>workTypes.includes(p.type));
+  if(!hasWork){
+    html+=`<div class="empty">Noch keine Arbeitsprojekte angelegt.</div>`;
+  } else {
+    workTypes.forEach(t=>{
+      const ps=state.projects.filter(p=>p.type===t);
+      if(!ps.length) return;
+      html+=`<div class="slabel" style="margin-top:4px">${t}</div>`;
+      ps.forEach(p=>{
+        const sollH=getSoll(p,ym), ms=istMs(p.id,ym);
+        const pct=sollH>0?Math.min(100,(ms/3600000/sollH)*100):0;
+        const share=avH>0&&sollH>0?(sollH/avH*100).toFixed(0)+'%':'';
+        html+=`
+        <div class="proj-card" style="align-items:flex-start">
+          <div style="display:flex;align-items:center;gap:8px;width:100%">
+            <div class="proj-dot" style="background:${p.color};margin-top:3px;flex-shrink:0"></div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="proj-name">${p.name}</span>
+                <span class="type-badge type-${p.type}">${p.type}</span>
+                ${share?`<span style="font-family:var(--font-mono);font-size:9px;color:var(--muted2)">${share} des Monats</span>`:''}
+              </div>
+              <div class="proj-meta" style="margin-top:4px">${ms2str(ms)} Ist${sollH>0?` / ${sollH}h Soll`:'  · kein Soll'}</div>
+              ${sollH>0?`<div class="progress-bar" style="margin-top:6px"><div class="progress-fill" style="width:${pct.toFixed(1)}%;background:${p.color}"></div></div>`:''}
+            </div>
+            <div class="proj-actions" style="flex-shrink:0">
+              <button class="icon-btn" style="background:var(--bg3);color:var(--text)" onclick="openEditProject('${p.id}')">✏️</button>
+              <button class="icon-btn" style="background:#e0555522;color:var(--red)" onclick="confirmDeleteProject('${p.id}')">✕</button>
+            </div>
+          </div>
+        </div>`;
+      });
+    });
+  }
+  return html+'<div style="height:20px"></div>';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// LOG
+// ═══════════════════════════════════════════════════════════════
+let logFilter={month:nowYM(),project:'all'};
+function renderLog(){
+  const months=getMonths();
+  if(months.length&&!months.includes(logFilter.month)) logFilter.month=months[0];
+  let html=`
+  <div class="month-row">
+    <select onchange="logFilter.month=this.value;render()">
+      ${months.map(m=>`<option value="${m}" ${m===logFilter.month?'selected':''}>${fmtML(m)}</option>`).join('')}
+      ${!months.length?'<option value="">Keine Einträge</option>':''}
+    </select>
+    <select onchange="logFilter.project=this.value;render()" style="flex:none;width:auto;max-width:130px">
+      <option value="all">Alle</option>
+      ${state.projects.map(p=>`<option value="${p.id}" ${p.id===logFilter.project?'selected':''}>${p.name}</option>`).join('')}
+    </select>
+  </div>`;
+  if(state.active&&getYM(state.active.start)===logFilter.month){
+    const ap=projById(state.active.projectId);
+    if(ap&&(logFilter.project==='all'||logFilter.project===state.active.projectId)){
+      html+=`
+      <div class="log-entry" style="border-color:${ap.color}44;background:#151620">
+        <div>
+          <div class="log-proj" style="color:${ap.color}">${ap.name}</div>
+          <div class="log-meta">${fmtDate(state.active.start)} · ${fmtTime(state.active.start)} → läuft…</div>
+          ${state.active.note?`<div class="log-note">${state.active.note}</div>`:''}
+        </div>
+        <div><div class="log-dur" id="log-live">${ms2str(Date.now()-state.active.start)}</div></div>
+      </div>`;
+    }
+  }
+  const filtered=state.entries.filter(e=>getYM(e.start)===logFilter.month&&(logFilter.project==='all'||e.projectId===logFilter.project));
+  if(!filtered.length&&!state.active) html+=`<div class="empty">Keine Einträge für diesen Zeitraum.</div>`;
+  filtered.forEach(e=>{
+    const p=projById(e.projectId);
+    html+=`
+    <div class="log-entry">
+      <div>
+        <div class="log-proj" style="color:${p?.color||'#fff'}">${p?.name||'gelöscht'}</div>
+        <div class="log-meta">${fmtDate(e.start)} · ${fmtTime(e.start)} → ${e.end?fmtTime(e.end):'—'}</div>
+        ${e.note?`<div class="log-note">${e.note}</div>`:''}
+      </div>
+      <div>
+        <div class="log-dur">${ms2str(e.end-e.start)}</div>
+        <span class="log-del" onclick="confirmDeleteEntry('${e.id}')">×</span>
+      </div>
+    </div>`;
+  });
+  if(filtered.length){
+    const tot=filtered.reduce((s,e)=>s+(e.end-e.start),0);
+    html+=`<div style="text-align:right;font-family:var(--font-mono);font-size:11px;color:var(--muted);padding:4px 2px 8px">${filtered.length} Einträge · Gesamt <strong style="color:var(--gold)">${ms2str(tot)}</strong></div>`;
+    html+=`<div class="sep"></div><div style="text-align:center;padding-bottom:4px"><button class="btn btn-danger btn-full" onclick="confirmDeleteMonth('${logFilter.month}')">🗑 Monat „${fmtML(logFilter.month)}" löschen</button></div>`;
+  }
+  return html+'<div style="height:20px"></div>';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════════════════
+let exportMonth=nowYM(), exportFilename='';
+function renderExport(){
+  const months=getMonths();
+  if(months.length&&!months.includes(exportMonth)) exportMonth=months[0];
+  const mEnt=state.entries.filter(e=>e.end&&getYM(e.start)===exportMonth);
+  const byProj={};
+  mEnt.forEach(e=>{byProj[e.projectId]=(byProj[e.projectId]||0)+(e.end-e.start);});
+  const totMs=Object.values(byProj).reduce((s,v)=>s+v,0);
+
+  let sumHtml='';
+  if(mEnt.length){
+    sumHtml='<div class="slabel">Monatsübersicht</div>';
+    state.projects.forEach(p=>{
+      const ms=byProj[p.id]||0; if(!ms) return;
+      const sollH=getSoll(p,exportMonth), pct=sollH>0?Math.min(100,(ms/3600000/sollH)*100):0, over=sollH>0&&ms/3600000>sollH;
+      sumHtml+=`
+      <div class="card card-sm" style="display:flex;align-items:center;gap:10px">
+        <div class="proj-dot" style="background:${p.color}"></div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</div>
+          <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">${ms2str(ms)} / ${sollH||'?'}h Soll</div>
+          ${sollH>0?`<div class="progress-bar" style="margin-top:4px"><div class="progress-fill" style="width:${pct.toFixed(1)}%;background:${over?'var(--red)':p.color}"></div></div>`:''}
+        </div>
+        <div style="font-family:var(--font-mono);font-size:13px;font-weight:700;color:${over?'var(--red)':'var(--gold)'}">${ms2str(ms)}</div>
+      </div>`;
+    });
+    sumHtml+=`<div class="card card-sm" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><span style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">Gesamt</span><span style="font-family:var(--font-mono);font-size:18px;font-weight:700;color:var(--gold)">${ms2str(totMs)}</span></div>`;
+  }
+
+  const defName=`Zeittracker_${exportMonth}`;
+  return `
+  <div class="slabel">Monat auswählen</div>
+  <select onchange="exportMonth=this.value;render()" style="margin-bottom:14px">
+    ${months.map(m=>`<option value="${m}" ${m===exportMonth?'selected':''}>${fmtML(m)}</option>`).join('')}
+    ${!months.length?'<option>Keine Daten</option>':''}
+  </select>
+
+  ${sumHtml}
+
+  <div class="slabel">Dateiname</div>
+  <div style="display:flex;gap:8px;margin-bottom:4px;align-items:center">
+    <input id="exp-fn" value="${exportFilename||defName}" oninput="exportFilename=this.value" placeholder="${defName}">
+    <span style="font-family:var(--font-mono);font-size:12px;color:var(--muted2);white-space:nowrap">.xlsx</span>
+  </div>
+  <div style="font-size:11px;color:var(--muted2);margin-bottom:14px;font-family:var(--font-mono)">
+    iPhone: Nach Download → Teilen → „In Dateien" zum Ordner wählen
+  </div>
+
+  <div class="slabel">Monats-Export</div>
+  <div class="card" style="margin-bottom:10px">
+    <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:12px">Einträge + Zusammenfassung für den gewählten Monat.</div>
+    <button class="btn btn-green btn-full" onclick="exportExcel()">↓ Monat exportieren</button>
+  </div>
+
+  <div class="slabel">Komplett-Export</div>
+  <div class="card">
+    <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:12px">Alle Monate — je ein Sheet pro Monat + Übersichts-Sheet mit Ist/Soll.</div>
+    <button class="btn btn-ghost btn-full" onclick="exportAllExcel()">↓ Alle Monate exportieren</button>
+  </div>
+  <div style="height:20px"></div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SETTINGS / DATA
+// ═══════════════════════════════════════════════════════════════
+function renderSettings(){
+  const months=getMonths(), totEnt=state.entries.length;
+  let rows='';
+  months.forEach(ym=>{
+    const cnt=state.entries.filter(e=>getYM(e.start)===ym).length;
+    const ms=state.entries.filter(e=>e.end&&getYM(e.start)===ym).reduce((s,e)=>s+(e.end-e.start),0);
+    rows+=`
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:14px;font-weight:500">${fmtML(ym)}</div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-top:2px">${cnt} Einträge · ${ms2str(ms)}</div>
+      </div>
+      <button class="btn btn-danger" style="padding:7px 12px;font-size:11px" onclick="confirmDeleteMonth('${ym}')">🗑 Löschen</button>
+    </div>`;
+  });
+  return `
+  <div class="slabel">Datenverwaltung</div>
+  <div class="card" style="margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+      <span style="font-size:13px;color:var(--muted)">Zeiteinträge gesamt</span>
+      <span style="font-family:var(--font-mono);font-weight:700">${totEnt}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between">
+      <span style="font-size:13px;color:var(--muted)">Projekte</span>
+      <span style="font-family:var(--font-mono);font-weight:700">${state.projects.length}</span>
+    </div>
+  </div>
+
+  <div class="slabel">Monatsweise löschen</div>
+  <div class="card" style="padding:0 16px;margin-bottom:12px">
+    ${rows||`<div class="empty" style="padding:16px 0">Keine Daten vorhanden.</div>`}
+  </div>
+
+  <div class="slabel">Alle Einträge löschen</div>
+  <div class="card" style="margin-bottom:10px">
+    <div style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.5">Löscht alle Zeiteinträge – Projekte bleiben erhalten.</div>
+    <button class="btn btn-danger btn-full" onclick="confirmDeleteAllEntries()">🗑 Alle Einträge löschen</button>
+  </div>
+
+  <div class="slabel">Komplett-Reset</div>
+  <div class="card">
+    <div style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.5">Löscht alle Einträge <strong style="color:var(--text)">und</strong> alle Projekte. Nicht rückgängig machbar.</div>
+    <button class="btn btn-red btn-full" onclick="confirmFullReset()">⚠ App komplett zurücksetzen</button>
+  </div>
+  <div style="height:20px"></div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHECK IN / OUT
+// ═══════════════════════════════════════════════════════════════
+function checkIn(projectId){
+  if(state.active) checkOut();
+  state.active={projectId,start:Date.now(),note:''};
+  save(); render();
+}
+function checkOut(){
+  if(!state.active) return;
+  state.entries.unshift({id:crypto.randomUUID(),projectId:state.active.projectId,start:state.active.start,end:Date.now(),note:state.active.note||''});
+  state.active=null; clearInterval(timerInterval);
+  save(); render(); toast('✓ Eintrag gespeichert');
+}
+
+function updateTimer(){
+  clearInterval(timerInterval);
+  if(!state.active) return;
+  const ap=projById(state.active.projectId);
+  const ym=nowYM(), sollH=ap?getSoll(ap,ym):0;
+  const baseMs=ap?istMs(ap.id,ym):0;
+
+  timerInterval=setInterval(()=>{
+    const elapsed=Date.now()-state.active.start;
+    const tv=document.getElementById('timer-val');
+    if(tv) tv.textContent=ms2str(elapsed);
+    const ll=document.getElementById('log-live');
+    if(ll) ll.textContent=ms2str(elapsed);
+    if(sollH>0&&ap){
+      const tot=baseMs+elapsed, pct=Math.min(110,(tot/3600000/sollH)*100), over=tot/3600000>sollH;
+      const fill=document.getElementById('istsoll-fill');
+      const ist=document.getElementById('istsoll-ist');
+      if(fill){ fill.style.width=pct.toFixed(1)+'%'; fill.classList.toggle('istsoll-over',over); if(!over) fill.style.background=ap.color; }
+      if(ist) ist.textContent=ms2str(tot);
+    }
+  },1000);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PROJECT MODAL – per-month hours
+// ═══════════════════════════════════════════════════════════════
+let editingProjectId=null;
+function openNewProject(){ editingProjectId=null; document.getElementById('modal-title').textContent='Neues Projekt'; renderProjectForm({}); document.getElementById('modal-overlay').classList.add('open'); }
+function openEditProject(id){ editingProjectId=id; document.getElementById('modal-title').textContent='Projekt bearbeiten'; renderProjectForm(projById(id)||{}); document.getElementById('modal-overlay').classList.add('open'); }
+
+function renderProjectForm(p={}){
+  const color=p.color||COLORS[0], type=p.type||TYPES[0], mh=p.monthlyHours||{};
+  window._tmpMH={...mh};
+
+  // Build 7 months: current month + 6 ahead
+  const now=new Date(), curY=now.getFullYear(), curM=now.getMonth(); // 0-indexed
+  const ymList=[];
+  for(let i=0;i<7;i++){
+    const d=new Date(curY,curM+i,1);
+    ymList.push(`${d.getFullYear()}-${pad(d.getMonth()+1)}`);
+  }
+
+  let tblRows='';
+  let lastYear=null;
+  ymList.forEach(ym=>{
+    const [y,m]=ym.split('-');
+    if(y!==lastYear){
+      tblRows+=`<tr><td colspan="2" style="padding:10px 6px 4px;font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.12em">${y}</td></tr>`;
+      lastYear=y;
+    }
+    const val=mh[ym]||'';
+    const isNow=ym===nowYM();
+    tblRows+=`<tr style="${isNow?'background:#ffffff08;border-radius:6px':''}">
+      <td style="padding:5px 8px;font-size:13px;color:${isNow?'var(--gold)':'var(--muted)'};font-weight:${isNow?'700':'400'};width:52px">${MN_SHORT[+m-1]}${isNow?' ●':''}</td>
+      <td style="padding:4px 4px"><input type="number" min="0" max="744" step="0.5" placeholder="—" value="${val}" onchange="updateMH('${ym}',this.value)" style="padding:8px 10px;font-size:14px;text-align:center;width:100px;${isNow?'border-color:var(--gold2)':''}"></td>
+    </tr>`;
+  });
+
+  const initType = type; // capture for post-render
+  document.getElementById('modal-body').innerHTML=`
+  <div class="form-grid">
+    <div><div class="slabel">Projektname</div><input id="pf-name" placeholder="z.B. Website Redesign" value="${p.name||''}"></div>
+    <div><div class="slabel">Typ</div>
+      <select id="pf-type" onchange="toggleSollSection(this.value)">${TYPES.map(t=>`<option value="${t}" ${t===type?'selected':''}>${t}</option>`).join('')}</select>
+    </div>
+    <div><div class="slabel">Farbe</div>
+      <div class="color-picker">${COLORS.map(c=>`<div class="color-opt ${c===color?'sel':''}" style="background:${c}" onclick="selectColor('${c}')"></div>`).join('')}</div>
+    </div>
+    <div id="pf-soll-section">
+      <div class="slabel">Soll-Stunden pro Monat</div>
+      <div style="font-size:12px;color:var(--muted2);margin-bottom:8px">Leer lassen = kein Soll · Privat-Projekte haben kein Soll</div>
+      <div class="mh-scroll" id="pf-soll-table"><table class="mh-table"><tbody>${tblRows}</tbody></table></div>
+    </div>
+    <button class="btn btn-gold btn-full" onclick="saveProject()">${editingProjectId?'✓ Speichern':'＋ Anlegen'}</button>
+    ${editingProjectId?`<button class="btn btn-ghost btn-full" onclick="closeModal()">Abbrechen</button>`:''}
+  </div>`;
+  // hide soll section immediately for Privat type
+  toggleSollSection(initType);
+}
+
+function updateMH(ym,val){
+  if(!window._tmpMH) window._tmpMH={};
+  const v=parseFloat(val);
+  if(!val||isNaN(v)) delete window._tmpMH[ym];
+  else window._tmpMH[ym]=v;
+}
+function selectColor(c){ document.querySelectorAll('.color-opt').forEach(el=>el.classList.toggle('sel',el.style.background===c)); }
+
+function saveProject(){
+  const name=document.getElementById('pf-name').value.trim();
+  const type=document.getElementById('pf-type').value;
+  const color=document.querySelector('.color-opt.sel')?.style.background||COLORS[0];
+  const mh=window._tmpMH||{};
+  if(!name){ toast('⚠ Bitte einen Namen eingeben'); return; }
+  if(editingProjectId){
+    const idx=state.projects.findIndex(p=>p.id===editingProjectId);
+    if(idx>=0) state.projects[idx]={...state.projects[idx],name,type,color,monthlyHours:mh};
+  } else {
+    state.projects.push({id:crypto.randomUUID(),name,type,color,monthlyHours:mh});
+  }
+  save(); closeModal(); render();
+  toast(editingProjectId?'✓ Projekt aktualisiert':'✓ Projekt angelegt');
+}
+function toggleSollSection(type){
+  const sec=document.getElementById('pf-soll-section');
+  if(sec) sec.style.display=type==='Privat'?'none':'block';
+}
+
+function closeModal(e){
+  if(e&&e.target!==document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CONFIRM / DELETE
+// ═══════════════════════════════════════════════════════════════
+function confirmDeleteProject(id){
+  const p=projById(id);
+  openConfirm(`Projekt „${p?.name}" löschen?`,'Zeiteinträge bleiben erhalten.',()=>{
+    if(state.active?.projectId===id){state.active=null;clearInterval(timerInterval);}
+    state.projects=state.projects.filter(p=>p.id!==id); save(); render(); toast('Projekt gelöscht');
+  });
+}
+function confirmDeleteEntry(id){
+  openConfirm('Eintrag löschen?','Dieser Eintrag wird unwiderruflich entfernt.',()=>{
+    state.entries=state.entries.filter(e=>e.id!==id); save(); render(); toast('Eintrag gelöscht');
+  });
+}
+function confirmDeleteMonth(ym){
+  const cnt=state.entries.filter(e=>getYM(e.start)===ym).length;
+  openConfirm(`Monat „${fmtML(ym)}" löschen?`,`${cnt} Einträge werden unwiderruflich gelöscht.`,()=>{
+    state.entries=state.entries.filter(e=>getYM(e.start)!==ym); save(); render(); toast('Monat gelöscht');
+  });
+}
+function confirmDeleteAllEntries(){
+  openConfirm('Alle Einträge löschen?',`${state.entries.length} Einträge werden gelöscht. Projekte bleiben.`,()=>{
+    state.entries=[]; state.active=null; clearInterval(timerInterval); save(); render(); toast('Alle Einträge gelöscht');
+  });
+}
+function confirmFullReset(){
+  openConfirm('App komplett zurücksetzen?','Alle Einträge UND alle Projekte werden dauerhaft gelöscht.',()=>{
+    state={projects:[],entries:[],active:null}; clearInterval(timerInterval); save(); render(); toast('App zurückgesetzt');
+  },true);
+}
+function openConfirm(title,msg,cb,danger=false){
+  document.getElementById('confirm-title').textContent=title;
+  document.getElementById('confirm-msg').textContent=msg;
+  document.getElementById('confirm-ok').textContent=danger?'⚠ Ja, zurücksetzen':'Löschen';
+  confirmCallback=cb;
+  document.getElementById('confirm-overlay').classList.add('open');
+}
+function closeConfirm(ok){
+  document.getElementById('confirm-overlay').classList.remove('open');
+  if(ok&&confirmCallback) confirmCallback();
+  confirmCallback=null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════════════════
+let toastTimer;
+function toast(msg){
+  const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EXCEL EXPORT
+// ═══════════════════════════════════════════════════════════════
+function buildSheetData(entries,projects,ym){
+  const pm=Object.fromEntries(projects.map(p=>[p.id,p]));
+  const rows=[['Projekt','Typ','Datum','Start','Ende','Dauer (h)','Soll (h)','Notiz']];
+  entries.forEach(e=>{
+    const p=pm[e.projectId], dur=e.end?((e.end-e.start)/3600000).toFixed(2):'';
+    rows.push([p?.name||'unbekannt',p?.type||'',fmtDate(e.start),fmtTime(e.start),e.end?fmtTime(e.end):'laufend',dur,ym&&p?(getSoll(p,ym)||''):'',e.note||'']);
+  });
+  return rows;
+}
+function getFn(){
+  const v=(document.getElementById('exp-fn')?.value||exportFilename||'').trim();
+  return (v||`Zeittracker_${exportMonth}`)+'.xlsx';
+}
+function exportExcel(){
+  const ym=exportMonth, entries=state.entries.filter(e=>getYM(e.start)===ym);
+  if(!entries.length){toast('⚠ Keine Einträge in diesem Monat');return;}
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(buildSheetData(entries,state.projects,ym));
+  ws['!cols']=[24,12,12,8,8,11,10,30].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,ws,fmtML(ym).replace(/\s/g,'_'));
+  // Summary sheet
+  const mc=getMC(ym), avH=availH(ym), planH=plannedH(ym);
+  const sRows=[
+    ['Monatsrahmen','','','',''],
+    ['Arbeitstage',mc.workDays||'—','','',''],
+    ['Stunden/Tag',mc.hourRate||'—','','',''],
+    ['Kapazität (h)',avH||'—','','',''],
+    ['Geplant (h)',planH||'—','','',''],
+    ['Überplanung (h)',avH&&planH>avH?parseFloat((planH-avH).toFixed(2)):0,'','',''],
+    ['','','','',''],
+    ['Projekt','Typ','Ist (h)','Soll (h)','Differenz (h)']
+  ];
+  state.projects.forEach(p=>{
+    const ms=entries.filter(e=>e.projectId===p.id&&e.end).reduce((s,e)=>s+(e.end-e.start),0);
+    if(!ms) return;
+    const istH=parseFloat(ms2h(ms)), sollH=getSoll(p,ym)||0;
+    sRows.push([p.name,p.type,istH,sollH||'',sollH?parseFloat((istH-sollH).toFixed(2)):'']);
+  });
+  const ws2=XLSX.utils.aoa_to_sheet(sRows); ws2['!cols']=[24,12,10,10,12].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,ws2,'Zusammenfassung');
+  XLSX.writeFile(wb,getFn()); toast('✓ Gespeichert – jetzt teilen/ablegen');
+}
+function exportAllExcel(){
+  const months=getMonths(state.entries.filter(e=>e.end));
+  if(!months.length){toast('⚠ Keine Daten vorhanden');return;}
+  const wb=XLSX.utils.book_new();
+  const sRows=[['Monat','Projekt','Typ','Ist (h)','Soll (h)','Differenz (h)']];
+  months.forEach(ym=>{
+    const mEnt=state.entries.filter(e=>e.end&&getYM(e.start)===ym), byP={};
+    mEnt.forEach(e=>{byP[e.projectId]=(byP[e.projectId]||0)+(e.end-e.start);});
+    state.projects.forEach(p=>{
+      const ms=byP[p.id]||0; if(!ms) return;
+      const istH=parseFloat(ms2h(ms)), sollH=getSoll(p,ym)||0;
+      sRows.push([fmtML(ym),p.name,p.type,istH,sollH||'',sollH?parseFloat((istH-sollH).toFixed(2)):'']);
+    });
+  });
+  const wsSumm=XLSX.utils.aoa_to_sheet(sRows); wsSumm['!cols']=[18,24,12,10,10,12].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,wsSumm,'Übersicht');
+  months.forEach(ym=>{
+    const ent=state.entries.filter(e=>getYM(e.start)===ym&&e.end); if(!ent.length) return;
+    const ws=XLSX.utils.aoa_to_sheet(buildSheetData(ent,state.projects,ym)); ws['!cols']=[24,12,12,8,8,11,10,30].map(w=>({wch:w}));
+    XLSX.utils.book_append_sheet(wb,ws,ym);
+  });
+  XLSX.writeFile(wb,`Zeittracker_Gesamt_${new Date().toISOString().slice(0,10)}.xlsx`);
+  toast('✓ Komplett-Export gespeichert');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+load(); tickClock(); setInterval(tickClock,30000); render();
+
+// ── Service Worker Registration ───────────────────────────────
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('service-worker.js')
+      .then(r=>console.log('SW registered:', r.scope))
+      .catch(e=>console.log('SW error:', e));
+  });
+}
+document.addEventListener('touchend',e=>{
+  if(e.timeStamp-(document._lastTouch||0)<300) e.preventDefault();
+  document._lastTouch=e.timeStamp;
+},{passive:false});
+</script>
+</body>
+</html>
